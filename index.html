@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rider_Yuriko PDFS.com</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- PDF.js para generar miniaturas reales -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <!-- SortableJS para arrastrar y soltar -->
+  <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+  <style>
+    .sortable-ghost {
+      opacity: 0.35;
+      border: 2px dashed #ef4444 !important;
+      background-color: #fef2f2 !important;
+    }
+    .sortable-drag {
+      cursor: grabbing !important;
+      transform: scale(1.03);
+      box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.15);
+    }
+  </style>
+</head>
+<body class="bg-slate-100 min-h-screen text-slate-800">
+  <header class="bg-red-600 text-white py-4 shadow">
+    <div class="max-w-7xl mx-auto px-4 flex justify-between items-center">
+      <h1 class="text-2xl font-bold tracking-tight">📄Rider_Yuriko PDFS.com</h1>
+      <span class="text-sm bg-red-700 px-3 py-1 rounded-full">100% Offline</span>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-6">
+    <!-- Selector de herramientas (5 herramientas) -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3 mb-6">
+      <button onclick="seleccionarModo('unir')" id="btn-unir" class="modo-btn bg-white p-4 rounded-xl shadow hover:shadow-md border-2 border-red-500 text-left transition">
+        <div class="text-lg mb-1">🔗 <span class="font-bold text-sm">Unir PDF</span></div>
+        <p class="text-xs text-slate-500">Arrastra y ordena visualmente tus PDFs.</p>
+      </button>
+
+      <button onclick="seleccionarModo('extraer')" id="btn-extraer" class="modo-btn bg-white p-4 rounded-xl shadow hover:shadow-md border-2 border-transparent text-left transition">
+        <div class="text-lg mb-1">✂️ <span class="font-bold text-sm">Extraer páginas</span></div>
+        <p class="text-xs text-slate-500">Saca un rango específico (ej. 1-3, 5).</p>
+      </button>
+
+      <button onclick="seleccionarModo('separar')" id="btn-separar" class="modo-btn bg-white p-4 rounded-xl shadow hover:shadow-md border-2 border-transparent text-left transition">
+        <div class="text-lg mb-1">📦 <span class="font-bold text-sm">Dividir todo</span></div>
+        <p class="text-xs text-slate-500">Convierte cada página en un PDF (ZIP).</p>
+      </button>
+
+      <button onclick="seleccionarModo('rotar')" id="btn-rotar" class="modo-btn bg-white p-4 rounded-xl shadow hover:shadow-md border-2 border-transparent text-left transition">
+        <div class="text-lg mb-1">🔄 <span class="font-bold text-sm">Rotar PDF</span></div>
+        <p class="text-xs text-slate-500">Gira las páginas 90°, 180° o 270°.</p>
+      </button>
+
+      <button onclick="seleccionarModo('imagenes')" id="btn-imagenes" class="modo-btn bg-white p-4 rounded-xl shadow hover:shadow-md border-2 border-transparent text-left transition">
+        <div class="text-lg mb-1">🖼️ <span class="font-bold text-sm">Imágenes a PDF</span></div>
+        <p class="text-xs text-slate-500">Convierte JPG o PNG en un solo PDF.</p>
+      </button>
+    </div>
+
+    <!-- Layout principal dividido (Área visual + Panel derecho) -->
+    <div class="grid grid-cols-1 lg:grid-cols-4 gap-6 items-start">
+      
+      <!-- Columna izquierda: Cuadrícula de miniaturas -->
+      <div class="lg:col-span-3 bg-white rounded-2xl shadow-md p-6 min-h-[450px]">
+        <div class="flex flex-wrap justify-between items-center gap-3 mb-4 pb-3 border-b">
+          <div>
+            <h3 id="titulo-herramienta" class="text-lg font-bold">Unir múltiples archivos PDF</h3>
+            <p id="info-seleccion" class="text-xs text-slate-500">Arrastra las tarjetas para cambiar el orden</p>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <span id="contador-archivos" class="hidden bg-slate-800 text-white text-xs font-bold px-2.5 py-1 rounded-full">0 archivos</span>
+            
+            <button id="btn-ordenar-az" onclick="ordenarAZ()" class="hidden px-3 py-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 rounded-lg border transition" title="Ordenar alfabéticamente">
+              ⇅ A-Z
+            </button>
+
+            <button id="btn-limpiar" onclick="limpiarTodo()" class="hidden px-3 py-1.5 text-xs font-medium text-red-600 bg-red-50 hover:bg-red-100 rounded-lg border border-red-200 transition">
+              🗑️ Limpiar
+            </button>
+
+            <label class="cursor-pointer bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg shadow transition flex items-center gap-1">
+              <span id="texto-btn-anadir">+ Añadir PDFs</span>
+              <input type="file" id="input-archivos" accept="application/pdf" multiple class="hidden" onchange="agregarArchivos(this.files)" />
+            </label>
+          </div>
+        </div>
+
+        <!-- Zona de Drop inicial -->
+        <div id="zona-vacia" onclick="document.getElementById('input-archivos').click()"
+             ondragover="event.preventDefault(); this.classList.add('border-red-500', 'bg-red-50')"
+             ondragleave="this.classList.remove('border-red-500', 'bg-red-50')"
+             ondrop="soltarArchivosExternos(event)"
+             class="flex flex-col items-center justify-center border-2 border-dashed border-slate-300 rounded-xl p-16 cursor-pointer hover:border-red-500 hover:bg-red-50/30 transition">
+          <span class="text-5xl mb-3">📂</span>
+          <span id="texto-zona-vacia" class="font-semibold text-slate-700">Arrastra tus archivos PDF aquí o haz clic para seleccionarlos</span>
+          <span class="text-xs text-slate-400 mt-1">Generaremos una vista previa de cada archivo automáticamente</span>
+        </div>
+
+        <!-- Cuadrícula de tarjetas arrastrables -->
+        <div id="grid-pdfs" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-4"></div>
+      </div>
+
+      <!-- Columna derecha: Panel de acción -->
+      <div class="bg-white rounded-2xl shadow-md p-6 sticky top-6">
+        <h4 class="font-bold text-lg border-b pb-3 mb-4">Opciones</h4>
+
+        <div id="tip-ordenar" class="bg-sky-50 border border-sky-200 text-sky-800 text-xs p-3 rounded-lg mb-4">
+          💡 Para cambiar el orden de tus archivos, <strong>arrastra y suelta</strong> las miniaturas como quieras.
+        </div>
+
+        <div id="opciones-extraer" class="hidden mb-4">
+          <label class="block text-sm font-medium mb-1">Páginas a extraer:</label>
+          <input type="text" id="input-paginas" placeholder="Ej: 1-3, 5, 8" class="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-red-500" />
+          <p class="text-[11px] text-slate-400 mt-1">Usa comas para páginas sueltas y guiones para rangos.</p>
+        </div>
+
+        <div id="opciones-rotar" class="hidden mb-4">
+          <label class="block text-sm font-medium mb-1">Ángulo de rotación:</label>
+          <select id="input-grados" class="w-full border rounded-lg px-3 py-2 text-sm">
+            <option value="90">90° (Derecha)</option>
+            <option value="180">180° (Invertir)</option>
+            <option value="270">270° (Izquierda)</option>
+          </select>
+        </div>
+
+        <button onclick="procesar()" id="btn-procesar" class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3.5 px-4 rounded-xl shadow-lg hover:shadow-xl transition flex items-center justify-center gap-2">
+          <span>Procesar y Descargar</span>
+          <span>➔</span>
+        </button>
+
+        <p id="estado" class="text-center text-xs font-medium mt-3 text-slate-600"></p>
+      </div>
+
+    </div>
+  </main>
+
+  <script>
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    let modoActual = 'unir';
+    let itemsArchivos = []; // { id, file, thumbUrl, detalle }
+    let contadorId = 0;
+
+    const gridEl = document.getElementById('grid-pdfs');
+    new Sortable(gridEl, {
+      animation: 180,
+      ghostClass: 'sortable-ghost',
+      dragClass: 'sortable-drag',
+      onEnd: function (evt) {
+        const itemMovido = itemsArchivos.splice(evt.oldIndex, 1)[0];
+        itemsArchivos.splice(evt.newIndex, 0, itemMovido);
+        actualizarNumerosOrden();
+      }
+    });
+
+    function seleccionarModo(modo) {
+      modoActual = modo;
+      limpiarTodo();
+
+      document.querySelectorAll('.modo-btn').forEach(b => b.classList.replace('border-red-500', 'border-transparent'));
+      document.getElementById(`btn-${modo}`).classList.replace('border-transparent', 'border-red-500');
+
+      const input = document.getElementById('input-archivos');
+      document.getElementById('opciones-extraer').classList.add('hidden');
+      document.getElementById('opciones-rotar').classList.add('hidden');
+      document.getElementById('tip-ordenar').classList.add('hidden');
+
+      input.accept = 'application/pdf';
+      document.getElementById('texto-btn-anadir').innerText = '+ Añadir PDFs';
+      document.getElementById('texto-zona-vacia').innerText = 'Arrastra tus archivos PDF aquí o haz clic para seleccionarlos';
+
+      if (modo === 'unir') {
+        document.getElementById('titulo-herramienta').innerText = 'Unir múltiples archivos PDF';
+        document.getElementById('info-seleccion').innerText = 'Arrastra las tarjetas para cambiar el orden';
+        document.getElementById('tip-ordenar').classList.remove('hidden');
+        input.multiple = true;
+      } else if (modo === 'extraer') {
+        document.getElementById('titulo-herramienta').innerText = 'Extraer páginas específicas';
+        document.getElementById('info-seleccion').innerText = 'Selecciona un archivo PDF';
+        document.getElementById('opciones-extraer').classList.remove('hidden');
+        input.multiple = false;
+      } else if (modo === 'separar') {
+        document.getElementById('titulo-herramienta').innerText = 'Dividir cada página en un PDF individual';
+        document.getElementById('info-seleccion').innerText = 'Selecciona un archivo PDF (descargará un .ZIP)';
+        input.multiple = false;
+      } else if (modo === 'rotar') {
+        document.getElementById('titulo-herramienta').innerText = 'Rotar páginas del PDF';
+        document.getElementById('info-seleccion').innerText = 'Selecciona un archivo PDF';
+        document.getElementById('opciones-rotar').classList.remove('hidden');
+        input.multiple = false;
+      } else if (modo === 'imagenes') {
+        document.getElementById('titulo-herramienta').innerText = 'Convertir Imágenes a PDF';
+        document.getElementById('info-seleccion').innerText = 'Arrastra tus fotos para ordenar las páginas del PDF';
+        document.getElementById('tip-ordenar').classList.remove('hidden');
+        document.getElementById('texto-btn-anadir').innerText = '+ Añadir Imágenes';
+        document.getElementById('texto-zona-vacia').innerText = 'Arrastra tus imágenes (JPG, PNG, WEBP) aquí o haz clic para seleccionarlas';
+        input.accept = 'image/png, image/jpeg, image/webp';
+        input.multiple = true;
+      }
+    }
+
+    function soltarArchivosExternos(e) {
+      e.preventDefault();
+      document.getElementById('zona-vacia').classList.remove('border-red-500', 'bg-red-50');
+      const archivos = Array.from(e.dataTransfer.files).filter(f => {
+        if (modoActual === 'imagenes') return f.type.startsWith('image/');
+        return f.type === 'application/pdf';
+      });
+      if (archivos.length > 0) agregarArchivos(archivos);
+    }
+
+    async function generarVistaPrevia(file) {
+      // Si es imagen, usar URL local directa
+      if (file.type.startsWith('image/')) {
+        return { thumbUrl: URL.createObjectURL(file), detalle: 'Imagen' };
+      }
+
+      // Si es PDF, renderizar primera página con PDF.js
+      try {
+        const arrayBuffer = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        const page = await pdf.getPage(1);
+        const viewport = page.getViewport({ scale: 0.45 });
+
+        const canvas = document.createElement('canvas');
+        const context = canvas.getContext('2d');
+        canvas.height = viewport.height;
+        canvas.width = viewport.width;
+
+        await page.render({ canvasContext: context, viewport: viewport }).promise;
+        return { thumbUrl: canvas.toDataURL('image/jpeg', 0.8), detalle: `${pdf.numPages} pág.` };
+      } catch (err) {
+        return { thumbUrl: null, detalle: '? pág.' };
+      }
+    }
+
+    async function agregarArchivos(fileList) {
+      const nuevos = Array.from(fileList);
+      if (nuevos.length === 0) return;
+
+      const permiteMultiples = modoActual === 'unir' || modoActual === 'imagenes';
+      if (!permiteMultiples) {
+        itemsArchivos = [];
+        gridEl.innerHTML = '';
+      }
+
+      const archivosAProcesar = permiteMultiples ? nuevos : [nuevos[0]];
+      document.getElementById('zona-vacia').classList.add('hidden');
+
+      for (const file of archivosAProcesar) {
+        const id = ++contadorId;
+        const item = { id, file, thumbUrl: null, detalle: '...' };
+        itemsArchivos.push(item);
+        crearTarjetaDOM(item, itemsArchivos.length);
+        actualizarControles();
+
+        generarVistaPrevia(file).then(({ thumbUrl, detalle }) => {
+          item.thumbUrl = thumbUrl;
+          item.detalle = detalle;
+          const imgEl = document.getElementById(`img-${id}`);
+          const badgeEl = document.getElementById(`pages-${id}`);
+          if (imgEl && thumbUrl) {
+            imgEl.src = thumbUrl;
+            imgEl.classList.remove('hidden');
+            document.getElementById(`loader-${id}`)?.remove();
+          }
+          if (badgeEl) badgeEl.innerText = detalle;
+        });
+      }
+
+      document.getElementById('input-archivos').value = '';
+    }
+
+    function crearTarjetaDOM(item, posicion) {
+      const card = document.createElement('div');
+      card.id = `card-${item.id}`;
+      card.dataset.id = item.id;
+      card.className = 'group relative bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex flex-col items-center cursor-grab active:cursor-grabbing hover:border-red-400 hover:shadow-md transition select-none';
+
+      card.innerHTML = `
+        <span class="orden-badge absolute top-2 left-2 bg-slate-800/80 text-white text-[10px] font-bold px-1.5 py-0.5 rounded">
+          #${posicion}
+        </span>
+
+        <button onclick="eliminarItem(${item.id}, event)" title="Quitar archivo"
+          class="opacity-0 group-hover:opacity-100 absolute top-2 right-2 bg-red-600 hover:bg-red-700 text-white w-6 h-6 rounded-full text-xs font-bold shadow transition flex items-center justify-center">
+          ✕
+        </button>
+
+        <div class="w-full h-36 bg-white border rounded-lg overflow-hidden flex items-center justify-center mb-2 shadow-inner">
+          <span id="loader-${item.id}" class="text-xs text-slate-400 animate-pulse">Cargando vista...</span>
+          <img id="img-${item.id}" class="hidden max-h-full max-w-full object-contain pointer-events-none" />
+        </div>
+
+        <p class="text-xs font-medium text-slate-700 text-center line-clamp-2 w-full leading-tight" title="${item.file.name}">
+          ${item.file.name}
+        </p>
+        <span id="pages-${item.id}" class="text-[10px] text-slate-400 mt-1">${item.detalle}</span>
+      `;
+
+      gridEl.appendChild(card);
+    }
+
+    function eliminarItem(id, event) {
+      event.stopPropagation();
+      itemsArchivos = itemsArchivos.filter(item => item.id !== id);
+      document.getElementById(`card-${id}`)?.remove();
+      actualizarNumerosOrden();
+      actualizarControles();
+    }
+
+    function actualizarNumerosOrden() {
+      const badges = gridEl.querySelectorAll('.orden-badge');
+      badges.forEach((badge, index) => {
+        badge.innerText = `#${index + 1}`;
+      });
+    }
+
+    function ordenarAZ() {
+      itemsArchivos.sort((a, b) => a.file.name.localeCompare(b.file.name, undefined, { numeric: true }));
+      itemsArchivos.forEach(item => {
+        const card = document.getElementById(`card-${item.id}`);
+        if (card) gridEl.appendChild(card);
+      });
+      actualizarNumerosOrden();
+    }
+
+    function limpiarTodo() {
+      itemsArchivos = [];
+      gridEl.innerHTML = '';
+      document.getElementById('estado').innerText = '';
+      actualizarControles();
+    }
+
+    function actualizarControles() {
+      const hayArchivos = itemsArchivos.length > 0;
+      const permiteOrdenar = hayArchivos && (modoActual === 'unir' || modoActual === 'imagenes');
+      document.getElementById('zona-vacia').classList.toggle('hidden', hayArchivos);
+      document.getElementById('contador-archivos').classList.toggle('hidden', !hayArchivos);
+      document.getElementById('btn-limpiar').classList.toggle('hidden', !hayArchivos);
+      document.getElementById('btn-ordenar-az').classList.toggle('hidden', !permiteOrdenar);
+      document.getElementById('contador-archivos').innerText = `${itemsArchivos.length} archivo${itemsArchivos.length === 1 ? '' : 's'}`;
+    }
+
+    async function procesar() {
+      if (itemsArchivos.length === 0) return alert('Selecciona al menos un archivo.');
+      const estado = document.getElementById('estado');
+      estado.innerText = '⏳ Procesando...';
+
+      const formData = new FormData();
+      let url = '';
+      let nombreDescarga = 'resultado.pdf';
+
+      if (modoActual === 'unir') {
+        url = '/api/unir';
+        itemsArchivos.forEach(item => formData.append('archivos', item.file));
+        nombreDescarga = 'pdf_unido.pdf';
+      } else if (modoActual === 'extraer') {
+        url = '/api/extraer';
+        formData.append('archivo', itemsArchivos[0].file);
+        formData.append('paginas', document.getElementById('input-paginas').value);
+        nombreDescarga = 'paginas_extraidas.pdf';
+      } else if (modoActual === 'separar') {
+        url = '/api/separar-todo';
+        formData.append('archivo', itemsArchivos[0].file);
+        nombreDescarga = 'paginas_separadas.zip';
+      } else if (modoActual === 'rotar') {
+        url = '/api/rotar';
+        formData.append('archivo', itemsArchivos[0].file);
+        formData.append('grados', document.getElementById('input-grados').value);
+        nombreDescarga = 'pdf_rotado.pdf';
+      } else if (modoActual === 'imagenes') {
+        url = '/api/imagenes-a-pdf';
+        itemsArchivos.forEach(item => formData.append('archivos', item.file));
+        nombreDescarga = 'imagenes_unidas.pdf';
+      }
+
+      try {
+        const res = await fetch(url, { method: 'POST', body: formData });
+        if (!res.ok) {
+          const err = await res.json();
+          throw new Error(err.detail || 'Error al procesar :(');
+        }
+        const blob = await res.blob();
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = nombreDescarga;
+        link.click();
+        estado.innerText = '✅ ¡Listo! Descarga iniciada Yuriko.';
+      } catch (e) {
+        estado.innerText = '❌ ' + e.message;
+      }
+    }
+  </script>
+</body>
+</html>
